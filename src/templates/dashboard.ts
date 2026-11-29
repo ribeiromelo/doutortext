@@ -138,7 +138,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
         <!-- Tabs Bar -->
         <div class="border-b border-dark-200 bg-dark-50/50 flex items-center shrink-0 overflow-x-auto sb" id="tabsBar">
           <div id="tabsContainer" class="flex items-center min-w-0" aria-label="Notas abertas"></div>
-          <div class="workspace-tools">
+          <div class="workspace-tools"><button class="workspace-tool" data-dt-click="manageShortcuts()" aria-label="Meus modelos" title="Meus modelos: atalhos com barra"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Modelos</span></button>
             <button class="workspace-tool" data-dt-click="manageTabs()" title="Organizar abas" aria-label="Organizar abas"><i class="far fa-window-restore" aria-hidden="true"></i><span>Abas</span></button>
             <details id="layoutMenu" class="workspace-layout"><summary class="workspace-tool" aria-label="Dividir tela" title="Dividir tela"><i class="fas fa-table-columns" aria-hidden="true"></i><span>Dividir tela</span></summary><div class="workspace-layout-options" aria-label="Divisão da tela">
               <button data-dt-click="setLayout(1)">Uma nota</button><button data-dt-click="setLayout(2)">2 notas</button><button data-dt-click="setLayout(3)">3 notas</button><button data-dt-click="setLayout(4)">4 notas</button>
@@ -222,6 +222,8 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   const searchTextCache = new Map();
   const isMobile = () => window.innerWidth < 769;
 
+  const shortcuts = DTDashboard.createShortcuts({beforeSave:async(id)=>{if(state.noteContents[id]?.dirty){await saveNote(id);if(state.noteContents[id]?.dirty)throw Error('Salve ou resolva o conflito da nota antes de usá-la como modelo.');}}});
+  function manageShortcuts(){shortcuts.manage();}
   const home = DTDashboard.createHome({root:document.getElementById('dashboardHome'),onCreate:createNote,onOpen:openNote,onAll:showAllHomeNotes});
   function showDashboardHome() {
     state.showHome=true;document.body.classList.add('home-open');document.body.classList.remove('editor-open');
@@ -239,7 +241,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   // ============================================================
   let pendingOperations=0, operationTimer;
   async function api(path, opts = {}) {
-    const busy=opts.method && !['GET','HEAD'].includes(opts.method) && !path.endsWith('/access');
+    const busy=(opts.method==='POST' && path==='/notes') || (opts.method==='DELETE' && path.startsWith('/notes/') && Number.isSafeInteger(Number(path.slice(7))) && Number(path.slice(7))>0);
     const overlay=document.getElementById('noteCreateLoading');
     if(busy && ++pendingOperations===1){operationTimer=setTimeout(()=>{overlay.hidden=false;},350);document.body.setAttribute('aria-busy','true');}
     try {
@@ -772,7 +774,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
           element.querySelectorAll('[data-dt-click]').forEach(el=>el.setAttribute('data-dt-click',el.getAttribute('data-dt-click').replaceAll('state.activeTabId',String(id))));
           const title=element.querySelector('[data-field="noteTitle"]');title.removeAttribute('data-dt-input');title.value=nc.title || '';title.addEventListener('input',()=>onTitleChange(id,title.value));
           view={element,editor:null};paneViews.set(id,view);
-          view.editor=DTRichText.create({element:field(view,'editor'),toolbar:field(view,'editorToolbar'),content:nc.content || '',label:'Conteúdo: '+(nc.title || 'Sem título'),onChange:(html,plain)=>onContentChange(id,html,plain)});
+          view.editor=DTRichText.create({element:field(view,'editor'),toolbar:field(view,'editorToolbar'),content:nc.content || '',shortcuts,label:'Conteúdo: '+(nc.title || 'Sem título'),onChange:(html,plain)=>onContentChange(id,html,plain)});
           updateCounts(id,view.editor.getText());
           element.addEventListener('focusin',()=>{const index=state.paneIds.indexOf(id);if(index>=0 && state.activePane!==index)activatePane(index);});
           element.addEventListener('pointerdown',()=>{const index=state.paneIds.indexOf(id);if(index>=0 && state.activePane!==index)activatePane(index);});
@@ -1109,7 +1111,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   init();
 
   // Declarative action routing. No eval, Function, or inline event handlers.
-  const actions = { showDashboardHome, setLayout, manageTabs, reorderTab, copyActiveNote, toggleFolderOutline, closeTab: typeof closeTab === "function" ? closeTab : null, copyShareUrl: typeof copyShareUrl === "function" ? copyShareUrl : null, createFolder: typeof createFolder === "function" ? createFolder : null, createNote: typeof createNote === "function" ? createNote : null, createShare: typeof createShare === "function" ? createShare : null, deleteNote: typeof deleteNote === "function" ? deleteNote : null, filterNotes: typeof filterNotes === "function" ? filterNotes : null, hideModal: typeof hideModal === "function" ? hideModal : null, loadAllNotes: typeof loadAllNotes === "function" ? loadAllNotes : null, mobileBack: typeof mobileBack === "function" ? mobileBack : null, moveNote: typeof moveNote === "function" ? moveNote : null, onContentChange: typeof onContentChange === "function" ? onContentChange : null, onTitleChange: typeof onTitleChange === "function" ? onTitleChange : null, openNote: typeof openNote === "function" ? openNote : null, revokeShare: typeof revokeShare === "function" ? revokeShare : null, selectFolder: typeof selectFolder === "function" ? selectFolder : null, shareNote: typeof shareNote === "function" ? shareNote : null, showFolderMenu: typeof showFolderMenu === "function" ? showFolderMenu : null, showNoteMenu: typeof showNoteMenu === "function" ? showNoteMenu : null, switchTab: typeof switchTab === "function" ? switchTab : null, togCh: typeof togCh === "function" ? togCh : null, toggleAllFolders: typeof toggleAllFolders === "function" ? toggleAllFolders : null, toggleSharePerm: typeof toggleSharePerm === "function" ? toggleSharePerm : null, toggleSidebar: typeof toggleSidebar === "function" ? toggleSidebar : null };
+  const actions = { manageShortcuts, showDashboardHome, setLayout, manageTabs, reorderTab, copyActiveNote, toggleFolderOutline, closeTab: typeof closeTab === "function" ? closeTab : null, copyShareUrl: typeof copyShareUrl === "function" ? copyShareUrl : null, createFolder: typeof createFolder === "function" ? createFolder : null, createNote: typeof createNote === "function" ? createNote : null, createShare: typeof createShare === "function" ? createShare : null, deleteNote: typeof deleteNote === "function" ? deleteNote : null, filterNotes: typeof filterNotes === "function" ? filterNotes : null, hideModal: typeof hideModal === "function" ? hideModal : null, loadAllNotes: typeof loadAllNotes === "function" ? loadAllNotes : null, mobileBack: typeof mobileBack === "function" ? mobileBack : null, moveNote: typeof moveNote === "function" ? moveNote : null, onContentChange: typeof onContentChange === "function" ? onContentChange : null, onTitleChange: typeof onTitleChange === "function" ? onTitleChange : null, openNote: typeof openNote === "function" ? openNote : null, revokeShare: typeof revokeShare === "function" ? revokeShare : null, selectFolder: typeof selectFolder === "function" ? selectFolder : null, shareNote: typeof shareNote === "function" ? shareNote : null, showFolderMenu: typeof showFolderMenu === "function" ? showFolderMenu : null, showNoteMenu: typeof showNoteMenu === "function" ? showNoteMenu : null, switchTab: typeof switchTab === "function" ? switchTab : null, togCh: typeof togCh === "function" ? togCh : null, toggleAllFolders: typeof toggleAllFolders === "function" ? toggleAllFolders : null, toggleSharePerm: typeof toggleSharePerm === "function" ? toggleSharePerm : null, toggleSidebar: typeof toggleSidebar === "function" ? toggleSidebar : null };
   function routeAction(event, attribute) {
     const el = event.target.closest('[' + attribute + ']');
     if (!el) return;

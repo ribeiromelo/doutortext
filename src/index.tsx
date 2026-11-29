@@ -9,6 +9,7 @@ import { dashboardPage } from './templates/dashboard'
 import { sharedNotePage } from './templates/shared'
 import { adminPage } from './templates/admin'
 import { registerDashboardRoutes } from './routes/dashboard'
+import { registerShortcutRoutes } from './routes/shortcuts'
 
 type Bindings = {
   DB: D1Database
@@ -111,6 +112,7 @@ function requireAdminAPI() {
 }
 
 registerDashboardRoutes(app, requireAuthAPI(), requireAdminAPI())
+registerShortcutRoutes(app, requireAuthAPI())
 
 // Helper: generate share token
 function generateShareToken(): string {
