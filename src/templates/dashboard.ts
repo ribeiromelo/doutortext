@@ -70,6 +70,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   <link rel="stylesheet" href="/static/brand.css">
   <link rel="stylesheet" href="/static/inter.css">
   <link rel="stylesheet" href="/static/dashboard-home.css">
+  <link rel="stylesheet" href="/static/models.css">
 </head>
 <body class="dt-workspace dt-notebook home-open bg-dark-50 h-screen flex flex-col overflow-hidden">
   <!-- Toast notification -->
@@ -149,6 +150,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
         <!-- Editor -->
         <div id="editorArea" class="flex-1 flex flex-col overflow-hidden">
           ${dashboardHome(username)}
+          <section id="shortcutPage" class="models-page" aria-label="Meus modelos" hidden><main id="modelsRoot"></main></section>
           <div id="workspaceGrid" class="workspace-grid" hidden></div><template id="editorPaneTemplate"><section class="notebook-pane flex-1 flex flex-col overflow-hidden">
             <!-- Note title + actions -->
             <div id="noteBreadcrumb" class="notebook-breadcrumb">Meu espaço</div>
@@ -222,11 +224,13 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   const searchTextCache = new Map();
   const isMobile = () => window.innerWidth < 769;
 
-  const shortcuts = DTDashboard.createShortcuts({beforeSave:async(id)=>{if(state.noteContents[id]?.dirty){await saveNote(id);if(state.noteContents[id]?.dirty)throw Error('Salve ou resolva o conflito da nota antes de usá-la como modelo.');}}});
+  const shortcuts = DTDashboard.createShortcuts({manage:showShortcutPage});
+  let shortcutView=null;
+  function showShortcutPage(){state.showModels=true;document.body.classList.add('home-open');document.body.classList.remove('editor-open');document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('show');renderTabs();renderEditor();if(!shortcutView)shortcutView=DTDashboard.mountShortcutPage(document.getElementById('modelsRoot'));else shortcutView.refresh();}
   function manageShortcuts(){shortcuts.manage();}
   const home = DTDashboard.createHome({root:document.getElementById('dashboardHome'),onCreate:createNote,onOpen:openNote,onAll:showAllHomeNotes});
   function showDashboardHome() {
-    state.showHome=true;document.body.classList.add('home-open');document.body.classList.remove('editor-open');
+    state.showModels=false;state.showHome=true;document.body.classList.add('home-open');document.body.classList.remove('editor-open');
     document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('show');
     renderTabs();renderEditor();
   }
@@ -278,7 +282,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
         state.folderSectionCollapsed = !!saved.foldersHidden;
       }
     } catch (_) { /* Session storage is optional. */ }
-    state.showHome=true;renderFolderTree(); renderTabs(); renderEditor(); renderNotesList();
+    state.showModels=false;state.showHome=true;renderFolderTree(); renderTabs(); renderEditor(); renderNotesList();
   }
 
   function persistWorkspace() {
@@ -305,7 +309,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
 
   function showMobileList() {
     if (!isMobile()) return;
-    state.showHome=false;document.body.classList.remove('home-open');home.setVisible(false);
+    state.showModels=false;state.showHome=false;document.body.classList.remove('home-open');home.setVisible(false);
     document.getElementById('fabBtn').style.display = '';
     state.mobileView = 'list'; document.body.classList.remove('editor-open');
   }
@@ -576,7 +580,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   async function openNote(id) {
     const countAccess=state.showHome || state.activeTabId!==id;
     await loadNoteTab(id);
-    state.showHome=false;document.body.classList.remove('home-open');
+    state.showModels=false;state.showHome=false;document.body.classList.remove('home-open');
     if(countAccess)recordNoteAccess(id);
     const existing = state.paneIds.indexOf(id);
     const empty = state.paneIds.indexOf(null);
@@ -639,8 +643,8 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
     c.innerHTML = state.openTabs.map(t => {
       const nc = state.noteContents[t.noteId];
       const title = nc?.title || t.title || 'Sem título';
-      return \`<div class="workspace-tab \${!state.showHome && state.activeTabId === t.noteId ? 'active' : ''}" draggable="true" data-tab-id="\${t.noteId}">
-        <button type="button" class="tab-btn" data-dt-click="switchTab(\${t.noteId})" aria-pressed="\${!state.showHome && state.activeTabId === t.noteId}" title="\${esc(title)} — arraste para reordenar ou use Alt + setas">
+      return \`<div class="workspace-tab \${!state.showHome && !state.showModels && state.activeTabId === t.noteId ? 'active' : ''}" draggable="true" data-tab-id="\${t.noteId}">
+        <button type="button" class="tab-btn" data-dt-click="switchTab(\${t.noteId})" aria-pressed="\${!state.showHome && !state.showModels && state.activeTabId === t.noteId}" title="\${esc(title)} — arraste para reordenar ou use Alt + setas">
           <i class="far fa-file-lines" aria-hidden="true"></i><span>\${esc(title)}</span>\${nc?.dirty ? '<span class="notebook-unsaved" aria-label="Alterações pendentes"></span>' : ''}
         </button><button class="tab-close" data-dt-click="closeTab(\${t.noteId})" aria-label="Fechar aba \${esc(title)}"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>\`;
     }).join('');
@@ -677,7 +681,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
 
   function switchTab(noteId) {
     if(state.showHome || state.activeTabId!==noteId)recordNoteAccess(noteId);
-    state.showHome=false;document.body.classList.remove('home-open');
+    state.showModels=false;state.showHome=false;document.body.classList.remove('home-open');
     const existing=state.paneIds.indexOf(noteId);
     if(existing>=0)state.activePane=existing;
     state.paneIds[state.activePane]=noteId;state.activeTabId=noteId;
@@ -685,7 +689,7 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
   }
 
   function setLayout(count) {
-    state.showHome=false;document.body.classList.remove('home-open');
+    state.showModels=false;state.showHome=false;document.body.classList.remove('home-open');
     if(![1,2,3,4].includes(count))return;
     document.getElementById('layoutMenu').open=false;
     let ids=state.paneIds.filter(Boolean);
@@ -743,6 +747,8 @@ export function dashboardPage(username: string, isAdmin: boolean = false) {
 
   function renderEditor() {
     const grid=document.getElementById('workspaceGrid');
+    const models=!!state.showModels;document.getElementById('shortcutPage').hidden=!models;
+    if(models){document.getElementById('dashboardHome').classList.add('hidden');grid.hidden=true;home.setVisible(false);document.querySelector('.dh-home-button').setAttribute('aria-pressed','false');return;}
     const show=state.openTabs.length>0 || state.layout>1;
     const showHome=state.showHome || !show;
     document.getElementById('dashboardHome').classList.toggle('hidden',!showHome);

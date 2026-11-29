@@ -22,6 +22,11 @@ assert.equal((await request('/api/shortcuts',b,'POST',{command:'evolucao',note_i
 for(const command of ['<script>','/evolucao','Evolucao','bad name','a'.repeat(41)])assert.equal((await request('/api/shortcuts',a,'POST',{command,note_id:note.id})).status,400);
 assert.equal((await request('/api/shortcuts',a,'POST',{command:'evolucao',note_id:note.id})).status,200);
 assert.equal((await request('/api/shortcuts',a,'POST',{command:'admissao',note_id:note.id})).status,200);
+assert.ok(page.includes('modelsRoot') && page.includes('shortcutPage'),'models live inside the authenticated workspace');
+assert.equal((await request('/api/shortcuts/evolucao',b,'PUT',{command:'roubado',note_id:note.id})).status,404);
+assert.equal((await request('/api/shortcuts/evolucao',a,'PUT',{command:'admissao',note_id:note.id})).status,409);
+assert.equal((await request('/api/shortcuts/evolucao',a,'PUT',{command:'evolucao_nova',note_id:note.id})).status,200);
+assert.equal((await request('/api/shortcuts/evolucao_nova',a,'PUT',{command:'evolucao',note_id:note.id})).status,200);
 let shortcuts=(await(await request('/api/shortcuts',a)).json()).shortcuts;assert.equal(shortcuts.length,2);assert.ok(shortcuts.every(s=>s.note_id===note.id&&!('content'in s)));
 assert.deepEqual((await(await request('/api/shortcuts',b)).json()).shortcuts,[]);
 assert.ok(!(await(await request('/api/shortcuts/sources',b)).json()).notes.some(n=>n.id===note.id));

@@ -3,7 +3,7 @@
 ## Uso
 
 1. Crie uma nota contendo seu padrão de evolução, admissão ou outro texto.
-2. Clique em **Modelos** no topo do aplicativo.
+2. Clique em **Modelos** no topo do aplicativo. O gerenciamento abre na área central branca do aplicativo, preservando a navegação e os editores.
 3. Informe um comando sem barra e sem acentos, como `evolucao`, escolha a nota
    e salve o atalho. Cada conta pode ter até 50 comandos.
 4. Em outra nota, digite `/` ou `/evo`. Escolha com as setas e pressione Enter
@@ -72,3 +72,7 @@ tabela aditiva. Nunca executar seeds ou resets de teste em produção.
 Os testes usam exclusivamente contas e notas sintéticas em localhost. Não foi
 validada a colagem dentro de um sistema hospitalar específico; o texto simples
 do clipboard foi conferido diretamente.
+
+## Página de modelos
+
+O painel central de modelos substitui o modal, sem abrir outra página ou aba. Inclui busca, seleção de atalhos, criação, renomeação, troca de nota, remoção e prévia de conteúdo somente para leitura. PUT `/api/shortcuts/:command` renomeia e atualiza o vínculo sem sobrescrever um comando já existente. Não requer nova migration.
