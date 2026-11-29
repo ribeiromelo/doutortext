@@ -8,6 +8,8 @@ import Highlight from '@tiptap/extension-highlight'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 import DOMPurify from 'dompurify'
+import { DOMSerializer } from '@tiptap/pm/model'
+import { attachSlashMenu, type ShortcutProvider } from './slash-menu'
 
 const htmlPattern = /<\/?(?:p|div|br|b|strong|i|em|u|s|strike|span|h[1-6]|blockquote|pre|code|ul|ol|li|table|thead|tbody|tr|td|th|font|a|hr|img|sub|sup)(?:\s[^>]*|\s*\/?)>/i
 const blocks = 'p,div,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,table,tr,hr'
@@ -84,10 +86,23 @@ export function text(value: string): string {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent || ''
     if (!(node instanceof Element)) return ''
     if (node.tagName === 'BR') return '\n'
-    const content = Array.from(node.childNodes).map(walk).join('')
-    return content + (node.matches(blocks) ? '\n' : '')
+    if(node.tagName === 'IMG')return node.getAttribute('alt') || ''
+    return children(node)
   }
-  return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g,'\n\n').trimEnd()
+  function children(node: Node): string {
+    let output='', previousBlock=false, hasPrevious=false
+    for(const child of Array.from(node.childNodes)) {
+      if(child.nodeType===Node.TEXT_NODE && /^[\t\r\n ]*$/.test(child.textContent || '') && /[\r\n]/.test(child.textContent || '') && node instanceof Element && node.querySelector(blocks))continue
+      const block=child instanceof Element && child.matches(blocks)
+      const cell=child instanceof Element && child.matches('td,th')
+      // Container boundaries do not create additional lines around their children.
+      if(hasPrevious && (block || previousBlock))output+='\n'
+      else if(hasPrevious && cell)output+='\t'
+      output+=walk(child);previousBlock=block;hasPrevious=true
+    }
+    return output
+  }
+  return children(root).replace(/\u00a0/g,' ').trimEnd()
 }
 
 export function render(element: HTMLElement, content: string): void {
@@ -96,9 +111,10 @@ export function render(element: HTMLElement, content: string): void {
   element.classList.add('dt-rich-document')
 }
 
-type Options = { element: HTMLElement; toolbar?: HTMLElement; content: string; label?: string; onChange?: (html: string, plain: string) => void }
+type Options = { element: HTMLElement; toolbar?: HTMLElement; content: string; label?: string; shortcuts?: ShortcutProvider; onChange?: (html: string, plain: string) => void }
 
 export function create(options: Options) {
+  let slash: ReturnType<typeof attachSlashMenu> | undefined
   const editor = new Editor({
     element: options.element,
     extensions: [
@@ -113,16 +129,23 @@ export function create(options: Options) {
     editorProps: {
       attributes: { class: 'dt-rich-document', role: 'textbox', 'aria-multiline': 'true', 'aria-label': options.label || 'Conteúdo da nota' },
       transformPastedHTML: html => prepareHTML(html),
+      clipboardTextSerializer: slice => {
+        const root=document.createElement('div')
+        root.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(slice.content))
+        return text('<div>'+root.innerHTML+'</div>')
+      },
+      handleKeyDown: (_view,event) => slash?.keyDown(event) || false,
     },
     onUpdate: ({ editor }) => options.onChange?.(editor.getHTML(), editor.getText({ blockSeparator: '\n' })),
   })
+  if(options.shortcuts)slash=attachSlashMenu(editor,options.shortcuts,prepareHTML)
   if (options.toolbar) buildToolbar(options.toolbar, editor)
   return {
     getHTML: () => editor.getHTML(),
     getText: () => editor.getText({ blockSeparator: '\n' }),
     setContent: (content: string) => editor.commands.setContent(prepareHTML(content), { emitUpdate: false }),
     focus: () => editor.commands.focus(),
-    destroy: () => { editor.destroy(); options.element.replaceChildren(); options.toolbar?.replaceChildren() },
+    destroy: () => { slash?.destroy(); editor.destroy(); options.element.replaceChildren(); options.toolbar?.replaceChildren() },
   }
 }
 
